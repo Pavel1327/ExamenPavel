@@ -1,0 +1,90 @@
+const pool = require('../config/db');
+
+exports.getAll = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT c.*, u.nombre AS nombreUsuario, p.nombre AS nombreProveedor, p.empresa AS empresaProveedor
+       FROM Calificacion c
+       JOIN Usuario u ON u.idUsuario = c.idUsuario
+       JOIN Proveedor p ON p.idProveedor = c.idProveedor
+       ORDER BY c.idCalificacion DESC`
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ mensaje: 'Error al obtener calificaciones', error: err.message });
+  }
+};
+
+exports.getById = async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT * FROM Calificacion WHERE idCalificacion = ?', [req.params.id]);
+    if (rows.length === 0) return res.status(404).json({ mensaje: 'Calificación no encontrada' });
+    res.json(rows[0]);
+  } catch (err) {
+    res.status(500).json({ mensaje: 'Error al obtener la calificación', error: err.message });
+  }
+};
+
+// GET /api/calificaciones/proveedor/:idProveedor
+exports.getByProveedor = async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT c.*, u.nombre AS nombreUsuario
+       FROM Calificacion c JOIN Usuario u ON u.idUsuario = c.idUsuario
+       WHERE c.idProveedor = ? ORDER BY c.idCalificacion DESC`,
+      [req.params.idProveedor]
+    );
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ mensaje: 'Error al obtener calificaciones del proveedor', error: err.message });
+  }
+};
+
+exports.create = async (req, res) => {
+  try {
+    const { idProveedor, idUsuario, estrellas } = req.body;
+    if (!idProveedor || !idUsuario || !estrellas) {
+      return res.status(400).json({ mensaje: 'idProveedor, idUsuario y estrellas son obligatorios' });
+    }
+    if (estrellas < 1 || estrellas > 5) {
+      return res.status(400).json({ mensaje: 'estrellas debe estar entre 1 y 5' });
+    }
+    const [result] = await pool.query(
+      'INSERT INTO Calificacion (idProveedor, idUsuario, estrellas) VALUES (?, ?, ?)',
+      [idProveedor, idUsuario, estrellas]
+    );
+    res.status(201).json({ idCalificacion: result.insertId, idProveedor, idUsuario, estrellas });
+  } catch (err) {
+    if (err.code === 'ER_NO_REFERENCED_ROW_2') {
+      return res.status(400).json({ mensaje: 'El proveedor o usuario indicado no existe' });
+    }
+    res.status(500).json({ mensaje: 'Error al crear la calificación', error: err.message });
+  }
+};
+
+exports.update = async (req, res) => {
+  try {
+    const { estrellas } = req.body;
+    if (estrellas && (estrellas < 1 || estrellas > 5)) {
+      return res.status(400).json({ mensaje: 'estrellas debe estar entre 1 y 5' });
+    }
+    const [result] = await pool.query(
+      'UPDATE Calificacion SET estrellas = ? WHERE idCalificacion = ?',
+      [estrellas, req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ mensaje: 'Calificación no encontrada' });
+    res.json({ mensaje: 'Calificación actualizada correctamente' });
+  } catch (err) {
+    res.status(500).json({ mensaje: 'Error al actualizar la calificación', error: err.message });
+  }
+};
+
+exports.remove = async (req, res) => {
+  try {
+    const [result] = await pool.query('DELETE FROM Calificacion WHERE idCalificacion = ?', [req.params.id]);
+    if (result.affectedRows === 0) return res.status(404).json({ mensaje: 'Calificación no encontrada' });
+    res.json({ mensaje: 'Calificación eliminada correctamente' });
+  } catch (err) {
+    res.status(500).json({ mensaje: 'Error al eliminar la calificación', error: err.message });
+  }
+};

@@ -1,0 +1,89 @@
+protegerPagina();
+pintarUsuarioEnNavbar();
+
+const modalProveedor = new bootstrap.Modal(document.getElementById('modalProveedor'));
+
+async function cargarProveedores() {
+  const tbody = document.getElementById('tablaProveedores');
+  try {
+    const proveedores = await api.get('/proveedores');
+    if (proveedores.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-4">Aún no hay proveedores registrados.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = proveedores.map(p => `
+      <tr>
+        <td>${p.idProveedor}</td>
+        <td>${p.nombre}</td>
+        <td>${p.empresa}</td>
+        <td>${p.telefono || '-'}</td>
+        <td>${p.correo || '-'}</td>
+        <td>${p.direccion || '-'}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-primary" onclick="editar(${p.idProveedor})">Editar</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="eliminar(${p.idProveedor})">Eliminar</button>
+        </td>
+      </tr>
+    `).join('');
+  } catch (err) {
+    mostrarAlerta('alerta', err.message);
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">No se pudieron cargar los proveedores.</td></tr>`;
+  }
+}
+
+function abrirNuevo() {
+  document.getElementById('formProveedor').reset();
+  document.getElementById('idProveedor').value = '';
+  document.getElementById('tituloModal').textContent = 'Nuevo proveedor';
+}
+
+async function editar(id) {
+  try {
+    const p = await api.get(`/proveedores/${id}`);
+    document.getElementById('idProveedor').value = p.idProveedor;
+    document.getElementById('nombre').value = p.nombre;
+    document.getElementById('empresa').value = p.empresa;
+    document.getElementById('telefono').value = p.telefono || '';
+    document.getElementById('correo').value = p.correo || '';
+    document.getElementById('direccion').value = p.direccion || '';
+    document.getElementById('tituloModal').textContent = 'Editar proveedor';
+    modalProveedor.show();
+  } catch (err) {
+    mostrarAlerta('alerta', err.message);
+  }
+}
+
+async function eliminar(id) {
+  if (!confirm('¿Eliminar este proveedor? También se eliminarán sus productos, calificaciones y comentarios.')) return;
+  try {
+    await api.delete(`/proveedores/${id}`);
+    cargarProveedores();
+  } catch (err) {
+    mostrarAlerta('alerta', err.message);
+  }
+}
+
+document.getElementById('formProveedor').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.getElementById('idProveedor').value;
+  const body = {
+    nombre: document.getElementById('nombre').value.trim(),
+    empresa: document.getElementById('empresa').value.trim(),
+    telefono: document.getElementById('telefono').value.trim(),
+    correo: document.getElementById('correo').value.trim(),
+    direccion: document.getElementById('direccion').value.trim()
+  };
+  try {
+    if (id) {
+      await api.put(`/proveedores/${id}`, body);
+    } else {
+      await api.post('/proveedores', body);
+    }
+    modalProveedor.hide();
+    cargarProveedores();
+  } catch (err) {
+    mostrarAlerta('alerta', err.message);
+  }
+});
+
+cargarProveedores();
